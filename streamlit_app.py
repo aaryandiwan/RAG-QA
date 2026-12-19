@@ -20,162 +20,8 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-# Custom Styling (Clean, Executive, Enterprise SaaS aesthetic)
-st.markdown("""
-<style>
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
-
-    html, body, [class*="css"] {
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-
-    /* Top brand header */
-    .brand-wrapper {
-        display: flex;
-        align-items: baseline;
-        gap: 12px;
-        margin-bottom: 4px;
-    }
-    .brand-title {
-        font-size: 2.2rem;
-        font-weight: 700;
-        letter-spacing: -0.03em;
-        margin: 0;
-        background: linear-gradient(135deg, #1E293B 0%, #475569 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-    @media (prefers-color-scheme: dark) {
-        .brand-title {
-            background: linear-gradient(135deg, #F8FAFC 0%, #CBD5E1 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-    }
-    .brand-badge {
-        font-size: 0.72rem;
-        font-weight: 600;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        padding: 3px 8px;
-        border-radius: 6px;
-        background: rgba(59, 130, 246, 0.1);
-        color: #2563EB;
-        border: 1px solid rgba(59, 130, 246, 0.25);
-    }
-    .brand-sub {
-        font-size: 0.95rem;
-        color: #64748B;
-        margin-bottom: 24px;
-        font-weight: 400;
-    }
-
-    /* Cards */
-    .saas-card {
-        border-radius: 10px;
-        padding: 16px;
-        margin-bottom: 16px;
-        background: rgba(248, 250, 252, 0.8);
-        border: 1px solid rgba(226, 232, 240, 0.8);
-    }
-    @media (prefers-color-scheme: dark) {
-        .saas-card {
-            background: rgba(30, 41, 59, 0.5);
-            border: 1px solid rgba(51, 65, 85, 0.6);
-        }
-    }
-
-    /* Info banner */
-    .welcome-card {
-        border-radius: 10px;
-        padding: 16px 20px;
-        background: rgba(238, 242, 255, 0.6);
-        border: 1px solid rgba(199, 210, 254, 0.7);
-        color: #3730A3;
-        margin-bottom: 24px;
-        font-size: 0.92rem;
-        line-height: 1.5;
-    }
-    @media (prefers-color-scheme: dark) {
-        .welcome-card {
-            background: rgba(30, 27, 75, 0.4);
-            border: 1px solid rgba(99, 102, 241, 0.3);
-            color: #C7D2FE;
-        }
-    }
-
-    /* Feature guides in empty state */
-    .features-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-        gap: 14px;
-        margin-top: 16px;
-        margin-bottom: 28px;
-    }
-    .feature-item {
-        padding: 16px;
-        border-radius: 8px;
-        background: rgba(241, 245, 249, 0.5);
-        border: 1px solid rgba(226, 232, 240, 0.8);
-    }
-    @media (prefers-color-scheme: dark) {
-        .feature-item {
-            background: rgba(15, 23, 42, 0.4);
-            border: 1px solid rgba(51, 65, 85, 0.5);
-        }
-    }
-    .feature-step {
-        font-size: 0.72rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        color: #2563EB;
-        letter-spacing: 0.05em;
-        margin-bottom: 4px;
-    }
-    .feature-title {
-        font-size: 0.92rem;
-        font-weight: 600;
-        margin-bottom: 4px;
-    }
-    .feature-desc {
-        font-size: 0.82rem;
-        color: #64748B;
-        line-height: 1.4;
-    }
-
-    /* Citation cards */
-    .citation-card {
-        padding: 12px 14px;
-        border-radius: 8px;
-        background: rgba(248, 250, 252, 0.8);
-        border: 1px solid rgba(226, 232, 240, 0.9);
-        margin-bottom: 10px;
-    }
-    @media (prefers-color-scheme: dark) {
-        .citation-card {
-            background: rgba(15, 23, 42, 0.5);
-            border: 1px solid rgba(51, 65, 85, 0.6);
-        }
-    }
-    .citation-badge {
-        font-size: 0.72rem;
-        font-weight: 600;
-        padding: 2px 7px;
-        border-radius: 4px;
-        background: rgba(59, 130, 246, 0.12);
-        color: #2563EB;
-        display: inline-block;
-        margin-bottom: 6px;
-    }
-
-    /* Refined buttons */
-    div.stButton > button {
-        border-radius: 7px;
-        font-weight: 500;
-        transition: all 0.15s ease;
-    }
-</style>
-""", unsafe_allow_html=True)
+from pathlib import Path
+st.html(Path(__file__).with_name("ui.css"))
 
 # Load backend imports
 try:
@@ -197,6 +43,21 @@ if "rag_service" not in st.session_state:
 
 # Check Ollama Availability
 ollama_online, installed_ollama_models = check_ollama_status()
+
+st.html("""
+<header class="workspace-header"><a class="wordmark" href="./">RAG<span>QA</span></a>
+<span class="workspace-label">Your document workspace</span></header>
+""")
+if not st.session_state.messages:
+    st.html("""
+<section class="workspace-welcome">
+<p class="eyebrow">A LITTLE LESS READING. A LITTLE MORE UNDERSTANDING.</p>
+<h1>Your documents.<br><em>A clearer conversation.</em></h1>
+<p class="intro">Bring your PDFs, notes, and reports. Ask a question, find the key points,<br class="desktop-break">
+and follow every answer back to its source.</p>
+</section>
+""")
+upload_panel = st.container(key="upload_panel")
 
 # ── Sidebar: Configuration ───────────────────────────────────────────
 with st.sidebar:
@@ -226,7 +87,7 @@ with st.sidebar:
     else:
         # When running on Cloud or without local daemon, cleanly default to Gemini without warnings
         engine_choice = "Google Gemini (Cloud)"
-    st.markdown("### Vector Storage & API Credentials")
+    st.markdown("### Workspace setup")
     st.caption("Credentials remain private to your session memory and are never persisted to disk.")
 
     # Default to .env credentials if present
@@ -281,13 +142,14 @@ with st.sidebar:
         st.caption("Active · Session keys configured")
 
     st.markdown("---")
-    st.markdown("### Document Management")
-    uploaded_file = st.file_uploader(
-        "Ingest Knowledge Base",
-        type=["pdf", "docx", "txt", "md"],
-        help="Supported formats: PDF, DOCX, TXT, MD. Max 20MB.",
-        disabled=not keys_ready,
-    )
+    with upload_panel:
+        st.markdown("#### Start with a document")
+        uploaded_file = st.file_uploader(
+            "Upload a document",
+            type=["pdf", "docx", "txt", "md"],
+            help="Supported formats: PDF, DOCX, TXT, MD. Max 20MB.",
+            disabled=not keys_ready,
+        )
 
     def get_user_rag_service():
         """Get or initialize RAG service with the current session credentials."""
@@ -341,7 +203,7 @@ with st.sidebar:
 
     # Active Documents List
     st.markdown("---")
-    st.markdown(f"### Active Documents ({len(st.session_state.indexed_docs)})")
+    st.markdown(f"### Your documents ({len(st.session_state.indexed_docs)})")
     if st.session_state.indexed_docs:
         for doc_id, info in list(st.session_state.indexed_docs.items()):
             col1, col2 = st.columns([4, 1.2])
@@ -365,39 +227,26 @@ with st.sidebar:
             st.rerun()
 
 # ── Main Workspace ──────────────────────────────────────────────────
-st.markdown("""
-<div class="brand-wrapper">
-    <h1 class="brand-title">RAG-QA</h1>
-    <span class="brand-badge">Enterprise Edition</span>
-</div>
-<div class="brand-sub">Grounded document intelligence powered by Gemini 3.5 Flash, Ollama Qwen 2.5, and Pinecone Vector Search</div>
-""", unsafe_allow_html=True)
-
-# Onboarding guide if keys not configured
 if not keys_ready:
-    st.markdown("""
-    <div class="welcome-card">
-        <strong>Getting Started</strong><br/>
-        Enter your <strong>Google Gemini API Key</strong> and <strong>Pinecone API Key</strong> in the sidebar to activate the knowledge retrieval engine. Your credentials remain strictly in memory and are never persisted.
-    </div>
-    <div class="features-grid">
-        <div class="feature-item">
-            <div class="feature-step">Phase 1</div>
-            <div class="feature-title">Credentials</div>
-            <div class="feature-desc">Configure your session credentials in the sidebar.</div>
-        </div>
-        <div class="feature-item">
-            <div class="feature-step">Phase 2</div>
-            <div class="feature-title">Ingest</div>
-            <div class="feature-desc">Upload PDF, DOCX, TXT, or Markdown documents for vector indexing.</div>
-        </div>
-        <div class="feature-item">
-            <div class="feature-step">Phase 3</div>
-            <div class="feature-title">Synthesize</div>
-            <div class="feature-desc">Query with Cloud Gemini or local Ollama with transparent citations.</div>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+    st.info("Add your Gemini and Pinecone keys in Workspace setup to upload documents and start a conversation.")
+elif not st.session_state.indexed_docs:
+    st.caption("PDF, DOCX, TXT, or Markdown. Up to 20 MB per file.")
+elif not st.session_state.messages:
+    st.success("Your documents are ready. Ask a question below.")
+
+if not st.session_state.messages:
+    with st.container(key="question_ideas"):
+        for col, title, prompt_text in zip(
+            st.columns(3),
+            ("Summarize", "Key takeaways", "Explain simply"),
+            ("Summarize the main ideas in my documents.",
+             "What are the key takeaways from my documents?",
+             "Explain the main concepts in my documents in simpler terms."),
+        ):
+            if col.button(title, use_container_width=True,
+                          disabled=not (keys_ready and st.session_state.indexed_docs)):
+                st.session_state.starter_question = prompt_text
+    st.caption("Answers draw on your documents. Open the sources to check the context.")
 
 # Display Chat Messages
 for msg in st.session_state.messages:
@@ -415,8 +264,9 @@ for msg in st.session_state.messages:
                     """, unsafe_allow_html=True)
 
 # Chat Input Area
-chat_placeholder = "Ask a question about your indexed knowledge base..." if keys_ready else "Configure API credentials in the sidebar to begin..."
-if prompt := st.chat_input(chat_placeholder, disabled=not keys_ready):
+chat_placeholder = "Ask about your documents..." if keys_ready else "Add your API keys to start a conversation..."
+chat_prompt = st.chat_input(chat_placeholder, disabled=not keys_ready)
+if prompt := chat_prompt or st.session_state.pop("starter_question", None):
     if not st.session_state.indexed_docs:
         st.warning("Please upload and index at least one document in the sidebar before querying.")
     else:
