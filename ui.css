@@ -33,8 +33,10 @@ button:focus-visible {outline:2px solid #80749d;outline-offset:2px;}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important;}}
 
+/* The pinned composer already reserves its own height. */
+.stMainBlockContainer:has(.workspace-welcome) {padding-bottom:1rem;}
 /* Empty landing spacing leaves conversations free to scroll. */
-@media (min-width: 601px) and (min-height: 640px) {
+@media (min-width: 601px) {
   .stMainBlockContainer:has(.workspace-welcome) {
     padding-top:clamp(3rem,6vh,3.5rem);
     padding-bottom:1rem;
