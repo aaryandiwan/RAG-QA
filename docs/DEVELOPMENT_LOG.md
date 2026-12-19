@@ -11,3 +11,10 @@ Commands executed: pip install -r requirements.txt, pip install pytest fastapi h
 
 All 12 tests passed, with existing SDK and Pydantic deprecation warnings. Local Chrome verified one composer and its native upload control. No paid Gemini or Pinecone calls were made during tests. Public deployment verification is recorded separately after publishing.
 Public verification: Chrome loaded the deployed Streamlit app frame and confirmed the Document workspace title, sidebar settings, three quick actions, format/size guidance, and exactly one chat composer. Local Chrome also selected and removed a real TXT attachment before submission. The 390-pixel mobile viewport had no horizontal overflow. Live Gemini/Pinecone answering was not exercised.
+
+## Landing layout refinement
+
+Before changes, Chrome measured 56 pixels of empty-home overflow at 1366 by 768. Reduced padding and hero spacing only for the empty landing state on sufficiently large viewports. Conversation scrolling remains native. Enlarged the existing wordmark and capped the native composer at 960 pixels with automatic margins.
+
+The installed Streamlit version is 1.68.0. Its sidebar and page-configuration APIs do not expose desktop outside-click dismissal. Kept the native sidebar toggle and mobile behavior. No JavaScript or click-blocking overlays were added.
+Verification: all 12 tests passed. Chrome measured zero landing overflow at 1440x900 and 1366x768, a 960px wide-screen composer, and no mobile horizontal overflow at 390x844. A seeded eight-message conversation retained one composer and omitted the landing hero. Existing SDK/Pydantic warnings remain.

@@ -2,7 +2,7 @@
 [data-testid="stApp"],[data-testid="stAppViewContainer"],[data-testid="stMain"],[data-testid="stBottom"] {background:#f8f7f2;}
 .stMainBlockContainer {max-width:960px;padding:3.5rem clamp(1rem,4vw,3rem) 6rem;}
 .workspace-header {text-align:center;padding:.5rem 0 1rem;}
-.wordmark {color:#26332c;font-size:1.35rem;letter-spacing:-.055em;font-weight:750;}
+.wordmark {color:#26332c;font-size:1.7rem;letter-spacing:-.055em;font-weight:750;}
 .wordmark span {color:#80749d;}
 .workspace-welcome {text-align:center;padding:clamp(2rem,9vh,5rem) 0 1.4rem;}
 .eyebrow {font-size:.62rem;letter-spacing:.14em;color:#657260;margin-bottom:1rem;}
@@ -17,7 +17,7 @@
 [data-testid="stSidebar"] h4 {font-size:.85rem;}
 [data-testid="stSidebar"] [data-testid="stCaptionContainer"] {font-size:.72rem;}
 [data-testid="stSidebar"] hr {margin:.6rem 0;}
-[data-testid="stChatInput"] {background:#fffef9;border:1px solid #d4d7cb;border-radius:22px;box-shadow:0 5px 20px #26332c06;}
+[data-testid="stChatInput"] {max-width:960px;margin-inline:auto;background:#fffef9;border:1px solid #d4d7cb;border-radius:22px;box-shadow:0 5px 20px #26332c06;}
 [data-testid="stChatMessage"] {background:#fffef9;border:1px solid #e5e4dc;border-radius:15px;padding:1.25rem;}
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {background:#eef1e8;}
 [data-testid="stTextInput"] input {font-size:.85rem;}
@@ -32,3 +32,14 @@ button:focus-visible {outline:2px solid #80749d;outline-offset:2px;}
 .st-key-question_ideas [data-testid="stColumn"] {min-width:8rem!important;flex:1!important;}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important;}}
+
+/* Empty landing spacing leaves conversations free to scroll. */
+@media (min-width: 601px) and (min-height: 640px) {
+  .stMainBlockContainer:has(.workspace-welcome) {
+    padding-top:clamp(3rem,6vh,3.5rem);
+    padding-bottom:1rem;
+  }
+  .workspace-welcome {padding:clamp(.8rem,3.5vh,2rem) 0 .7rem;}
+  .workspace-welcome .intro {margin:.9rem auto;}
+  .st-key-question_ideas {margin:.2rem auto .8rem;}
+}
