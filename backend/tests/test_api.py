@@ -19,7 +19,7 @@ def test_health_check():
 @patch("app.api.documents.get_rag_service")
 @patch("app.api.documents.parse_document")
 def test_upload_txt_document(mock_parse, mock_get_rag):
-    from langchain.schema import Document
+    from langchain_core.documents import Document
 
     mock_parse.return_value = [Document(page_content="Hello world", metadata={})]
     mock_rag = MagicMock()

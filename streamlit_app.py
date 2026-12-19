@@ -1,279 +1,145 @@
 import os
 import sys
-import tempfile
-import uuid
+from pathlib import Path
+from html import escape
+
 import streamlit as st
 
-# Ensure backend directory and root directory are in python path
-current_dir = os.path.dirname(os.path.abspath(__file__))
-backend_dir = os.path.join(current_dir, "backend")
-if backend_dir not in sys.path:
-    sys.path.insert(0, backend_dir)
-if current_dir not in sys.path:
-    sys.path.insert(0, current_dir)
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "backend"))
 
-# Page configuration
-st.set_page_config(
-    page_title="RAG-QA | Document Intelligence",
-    page_icon="◆",
-    layout="wide",
-    initial_sidebar_state="expanded",
-)
+from app.core.config import settings
+from app.services.rag_service import RAGService
+from app.services.ollama_service import check_ollama_status
+from workspace import ingest_document
 
-from pathlib import Path
-st.html(Path(__file__).with_name("ui.css"))
+st.set_page_config(page_title="RAG-QA | Document workspace", layout="wide", initial_sidebar_state="auto")
+st.html(ROOT / "ui.css")
+for name, value in {"messages": [], "indexed_docs": {}, "rag_service": None, "uploaded_hashes": {}}.items():
+    if name not in st.session_state:
+        st.session_state[name] = value
 
-# Load backend imports
-try:
-    from app.core.config import settings
-    from app.services.rag_service import RAGService
-    from app.services.ollama_service import check_ollama_status
-    from app.utils.document_parser import parse_document
-except Exception as e:
-    st.error(f"Error loading RAG backend core: {e}")
-    st.stop()
+ollama_online, installed_models = check_ollama_status()
+selected_ollama_model = "qwen2.5:3b"
 
-# Session State Initialization
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-if "indexed_docs" not in st.session_state:
-    st.session_state.indexed_docs = {}
-if "rag_service" not in st.session_state:
-    st.session_state.rag_service = None
 
-# Check Ollama Availability
-ollama_online, installed_ollama_models = check_ollama_status()
+def get_user_rag_service():
+    configuration = (st.session_state.user_gemini_key, st.session_state.user_pinecone_key,
+                     st.session_state.user_pinecone_index, st.session_state.user_pinecone_env)
+    if st.session_state.rag_service is None:
+        st.session_state.rag_service = RAGService(
+            gemini_api_key=configuration[0], pinecone_api_key=configuration[1],
+            pinecone_index=configuration[2], pinecone_env=configuration[3])
+    return st.session_state.rag_service
 
-st.html("""
-<header class="workspace-header"><a class="wordmark" href="./">RAG<span>QA</span></a>
-<span class="workspace-label">Your document workspace</span></header>
-""")
+
+with st.sidebar:
+    st.markdown("### RAG-QA")
+    st.caption("Your document workspace")
+    if st.button("New conversation", use_container_width=True):
+        st.session_state.messages = []
+        st.rerun()
+    st.markdown("#### Assistant")
+    options = ["Google Gemini (Cloud)"] + (["Ollama Qwen (Local)"] if ollama_online else [])
+    engine_choice = st.selectbox("Answer with", options, label_visibility="collapsed")
+    if engine_choice == "Ollama Qwen (Local)":
+        if installed_models:
+            selected_ollama_model = st.selectbox("Local model", installed_models)
+        st.caption("Runs on the host. Embeddings still use Gemini and Pinecone.")
+    else:
+        st.caption("Cloud answers. No local model installation needed.")
+    with st.expander("API settings"):
+        st.text_input("Google Gemini API key", type="password", key="user_gemini_key",
+                      value=st.session_state.get("user_gemini_key", settings.GEMINI_API_KEY))
+        st.text_input("Pinecone API key", type="password", key="user_pinecone_key",
+                      value=st.session_state.get("user_pinecone_key", settings.PINECONE_API_KEY))
+        st.caption("Keys are held in this server session. Never share them in a question.")
+    with st.expander("Advanced settings"):
+        st.text_input("Index name", key="user_pinecone_index", value=st.session_state.get("user_pinecone_index", "rag-qa-index"))
+        st.text_input("Cloud region", key="user_pinecone_env", value=st.session_state.get("user_pinecone_env", "us-east-1"))
+    keys_ready = bool(st.session_state.user_gemini_key.strip() and st.session_state.user_pinecone_key.strip())
+    st.caption("Gemini configured" if st.session_state.user_gemini_key.strip() else "Gemini key needed")
+    st.caption("Pinecone configured" if st.session_state.user_pinecone_key.strip() else "Pinecone key needed")
+    st.markdown(f"#### Your documents · {len(st.session_state.indexed_docs)}")
+    for doc_id, info in list(st.session_state.indexed_docs.items()):
+        label, action = st.columns([4, 1])
+        label.caption(info["filename"])
+        if action.button("×", key=f"delete_{doc_id}", help=f"Remove {info['filename']}"):
+            try:
+                get_user_rag_service().delete_document(doc_id)
+                del st.session_state.indexed_docs[doc_id]
+                st.session_state.uploaded_hashes = {k: v for k, v in st.session_state.uploaded_hashes.items() if v != doc_id}
+                st.rerun()
+            except Exception:
+                st.error("Could not remove this document. Try again.")
+    st.session_state.document_scope = [doc for doc in st.session_state.get("document_scope", []) if doc in st.session_state.indexed_docs]
+    selected_docs = st.multiselect("Search documents", list(st.session_state.indexed_docs),
+        format_func=lambda doc: st.session_state.indexed_docs[doc]["filename"],
+        help="Leave empty to search all indexed documents.", key="document_scope")
+    with st.expander("Help"):
+        st.markdown("[Get a Gemini key](https://aistudio.google.com/app/apikey) · [Pinecone console](https://app.pinecone.io/)")
+        st.caption("PDF, DOCX, TXT, MD · Up to 20 MB per file. Add keys in API settings, then attach documents with +.")
+
+st.html('<header class="workspace-header"><span class="wordmark">RAG<span>QA</span></span></header>')
 if not st.session_state.messages:
     st.html("""
 <section class="workspace-welcome">
-<p class="eyebrow">A LITTLE LESS READING. A LITTLE MORE UNDERSTANDING.</p>
+<p class="eyebrow">A SPACE TO THINK WITH YOUR DOCUMENTS</p>
 <h1>Your documents.<br><em>A clearer conversation.</em></h1>
-<p class="intro">Bring your PDFs, notes, and reports. Ask a question, find the key points,<br class="desktop-break">
-and follow every answer back to its source.</p>
+<p class="intro">Ask questions, uncover insights, and trace every answer back to its source.</p>
 </section>
 """)
-setup_panel = st.container(key="setup_panel")
-upload_panel = st.container(key="upload_panel")
-
-# ── Sidebar: Configuration ───────────────────────────────────────────
-with st.sidebar:
-    selected_ollama_model = "qwen2.5:3b"
-
-    with setup_panel:
-        if ollama_online:
-            st.markdown("#### Choose your assistant")
-            engine_choice = st.radio(
-                "Select Model Provider",
-                options=["Google Gemini (Cloud)", "Ollama Qwen (Local)"],
-                index=0,
-                help="Switch between cloud-based Gemini API or offline local open-source Ollama models.",
-                label_visibility="collapsed"
-            )
-
-            if engine_choice == "Ollama Qwen (Local)":
-                st.success("Connected to local Ollama (localhost:11434)")
-                if installed_ollama_models:
-                    selected_ollama_model = st.selectbox(
-                        "Local Model",
-                        options=installed_ollama_models,
-                        index=0,
-                        help="Detected models currently installed in your local Ollama library."
-                    )
-                st.caption("Answers run on the host machine. Document embeddings still use Gemini and Pinecone.")
-            st.markdown("---")
-        else:
-            # When running on Cloud or without local daemon, cleanly default to Gemini without warnings
-            engine_choice = "Google Gemini (Cloud)"
-            st.markdown("#### Google Gemini")
-            st.caption("Cloud assistant. No local installation needed.")
-    with setup_panel, st.expander("API setup - add your keys here",
-                                      expanded=not bool(st.session_state.get("user_gemini_key") and st.session_state.get("user_pinecone_key"))):
-        st.caption("Add both keys once for this session, then upload your document below.")
-
-        # Default to .env credentials if present
-        default_gemini = st.session_state.get("user_gemini_key", "") or settings.GEMINI_API_KEY
-        default_pinecone = st.session_state.get("user_pinecone_key", "") or settings.PINECONE_API_KEY
-
-        gemini_key = st.text_input(
-            "Google Gemini API Key",
-            value=default_gemini,
-            type="password",
-            placeholder="AIzaSy...",
-            help="Used for high-dimensional embeddings and cloud generation.",
-        )
-
-        pinecone_key = st.text_input(
-            "Pinecone API Key",
-            value=default_pinecone,
-            type="password",
-            placeholder="pcsk_...",
-            help="Free Serverless vector database key from app.pinecone.io",
-        )
-
-        with st.expander("Advanced Vector Settings"):
-            pinecone_index = st.text_input(
-                "Index Name",
-                value=st.session_state.get("user_pinecone_index", "rag-qa-index"),
-                help="Target Pinecone vector index name"
-            )
-            pinecone_env = st.text_input(
-                "Cloud Region",
-                value=st.session_state.get("user_pinecone_env", "us-east-1"),
-                help="Pinecone Serverless deployment region"
-            )
-
-        # Save credentials to session state
-        st.session_state["user_gemini_key"] = gemini_key.strip()
-        st.session_state["user_pinecone_key"] = pinecone_key.strip()
-        st.session_state["user_pinecone_index"] = pinecone_index.strip()
-        st.session_state["user_pinecone_env"] = pinecone_env.strip()
-
-        keys_ready = bool(st.session_state["user_gemini_key"] and st.session_state["user_pinecone_key"])
-
-        if not keys_ready:
-            st.markdown("""
-            <div style="font-size:0.8rem; color:#64748B; margin-top:8px; line-height:1.5;">
-                Need free API keys?<br/>
-                • <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:#2563EB; text-decoration:none;">Google AI Studio</a><br/>
-                • <a href="https://app.pinecone.io/" target="_blank" style="color:#2563EB; text-decoration:none;">Pinecone Console</a>
-            </div>
-            """, unsafe_allow_html=True)
-        else:
-            st.caption("Active · Session keys configured")
-
-    st.markdown("---")
-    with upload_panel:
-        st.markdown("#### Start with a document")
-        uploaded_file = st.file_uploader(
-            "Upload a document",
-            type=["pdf", "docx", "txt", "md"],
-            help="Supported formats: PDF, DOCX, TXT, MD. Max 20MB.",
-            disabled=not keys_ready,
-        )
-
-    def get_user_rag_service():
-        """Get or initialize RAG service with the current session credentials."""
-        if st.session_state.rag_service is None:
-            st.session_state.rag_service = RAGService(
-                gemini_api_key=st.session_state["user_gemini_key"],
-                pinecone_api_key=st.session_state["user_pinecone_key"],
-                pinecone_index=st.session_state.get("user_pinecone_index", "rag-qa-index"),
-                pinecone_env=st.session_state.get("user_pinecone_env", "us-east-1"),
-            )
-        return st.session_state.rag_service
-
-    if uploaded_file is not None and keys_ready:
-        file_key = f"uploaded_{uploaded_file.name}_{uploaded_file.size}"
-        if file_key not in st.session_state:
-            with st.spinner(f"Ingesting '{uploaded_file.name}'..."):
-                try:
-                    ext = uploaded_file.name.split(".")[-1].lower()
-                    with tempfile.NamedTemporaryFile(delete=False, suffix=f".{ext}") as tmp_file:
-                        tmp_file.write(uploaded_file.getvalue())
-                        tmp_path = tmp_file.name
-
-                    try:
-                        parsed_docs = parse_document(tmp_path, uploaded_file.name)
-                        if not parsed_docs:
-                            st.error("Document parsing failed: No extractable text detected.")
-                        else:
-                            service = get_user_rag_service()
-                            doc_id = str(uuid.uuid4())
-
-                            prog_bar = st.progress(0, text="Generating embeddings...")
-
-                            def on_progress(current, total):
-                                pct = min(int((current / total) * 100), 100)
-                                prog_bar.progress(pct, text=f"Indexing: {current}/{total} chunks ({pct}%)...")
-
-                            num_chunks = service.index_document(parsed_docs, doc_id, progress_callback=on_progress)
-                            prog_bar.empty()
-
-                            st.session_state.indexed_docs[doc_id] = {
-                                "filename": uploaded_file.name,
-                                "chunks": num_chunks,
-                            }
-                            st.session_state[file_key] = True
-                            st.success(f"Indexed '{uploaded_file.name}' ({num_chunks} chunks)")
-                    finally:
-                        if os.path.exists(tmp_path):
-                            os.remove(tmp_path)
-                except Exception as err:
-                    st.error(f"Ingestion error: {err}")
-
-    # Active Documents List
-    st.markdown("---")
-    st.markdown(f"### Your documents ({len(st.session_state.indexed_docs)})")
-    if st.session_state.indexed_docs:
-        for doc_id, info in list(st.session_state.indexed_docs.items()):
-            col1, col2 = st.columns([4, 1.2])
-            with col1:
-                st.caption(f"**{info['filename']}**  \n{info['chunks']} indexed chunks")
-            with col2:
-                if st.button("Delete", key=f"del_{doc_id}", help=f"Delete {info['filename']}"):
-                    try:
-                        service = get_user_rag_service()
-                        service.delete_document(doc_id)
-                        del st.session_state.indexed_docs[doc_id]
-                        st.rerun()
-                    except Exception as e:
-                        st.error(f"Deletion failed: {e}")
-    else:
-        st.caption("No documents currently indexed.")
-
-    if st.session_state.messages:
-        if st.button("Clear Conversation", use_container_width=True):
-            st.session_state.messages = []
-            st.rerun()
-
-# ── Main Workspace ──────────────────────────────────────────────────
-if not keys_ready:
-    st.info("Open API setup above, add both keys, then upload a document to begin.")
-elif not st.session_state.indexed_docs:
-    st.caption("PDF, DOCX, TXT, or Markdown. Up to 20 MB per file.")
-elif not st.session_state.messages:
-    st.success("Your documents are ready. Ask a question below.")
-
-if not st.session_state.messages:
     with st.container(key="question_ideas"):
-        for col, title, prompt_text in zip(
-            st.columns(3),
-            ("Summarize", "Key takeaways", "Explain simply"),
-            ("Summarize the main ideas in my documents.",
-             "What are the key takeaways from my documents?",
-             "Explain the main concepts in my documents in simpler terms."),
-        ):
-            if col.button(title, use_container_width=True,
-                          disabled=not (keys_ready and st.session_state.indexed_docs)):
-                st.session_state.starter_question = prompt_text
-    st.caption("Answers draw on your documents. Open the sources to check the context.")
+        for column, title, question in zip(st.columns(3),
+            ("Summarize document", "Extract key takeaways", "Explain simply"),
+            ("Summarize my documents.", "Extract the key takeaways from my documents.",
+             "Explain the main concepts in my documents simply.")):
+            if column.button(title, use_container_width=True):
+                if not st.session_state.indexed_docs:
+                    st.info("Attach a document with + in the composer first.")
+                elif not keys_ready:
+                    st.info("Add your keys in the sidebar API settings.")
+                else:
+                    st.session_state.starter_question = question
 
-# Display Chat Messages
-for msg in st.session_state.messages:
-    with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
-        if msg.get("sources"):
-            with st.expander(f"Referenced Sources ({len(msg['sources'])})", expanded=False):
-                for i, src in enumerate(msg["sources"], 1):
-                    page_badge = f" · Page {src['page']}" if src.get("page") else ""
-                    st.markdown(f"""
-                    <div class="citation-card">
-                        <span class="citation-badge">Source {i} — {src['filename']}{page_badge}</span>
-                        <div style="font-size: 0.85rem; color: #475569; line-height: 1.45;">{src['content']}</div>
-                    </div>
-                    """, unsafe_allow_html=True)
+for message in st.session_state.messages:
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+        if message.get("sources"):
+            with st.expander(f"Sources ({len(message['sources'])})"):
+                for source in message["sources"]:
+                    st.caption(f"{source['filename']} | Page {source.get('page') or 'not reported'}")
+                    st.text(source["content"])
 
-# Chat Input Area
-chat_placeholder = "Ask about your documents..." if keys_ready else "Add your API keys to start a conversation..."
-chat_prompt = st.chat_input(chat_placeholder, disabled=not keys_ready)
-if prompt := chat_prompt or st.session_state.pop("starter_question", None):
+st.caption("Attach with + · PDF, DOCX, TXT, MD · 20 MB per file")
+submission = st.chat_input("Ask anything about your documents...", key="composer",
+    accept_file="multiple", file_type=["pdf", "docx", "txt", "md"], max_upload_size=20)
+prompt = st.session_state.pop("starter_question", None)
+if submission:
+    prompt = submission.text.strip()
+    if not keys_ready:
+        st.warning("Add your Gemini and Pinecone keys in the sidebar API settings, then resend.")
+        prompt = None
+    else:
+        failed = False
+        for upload in submission.files:
+            try:
+                with st.status(f"Preparing {upload.name}", expanded=True) as status:
+                    st.write("Extracting text and indexing the document.")
+                    service = get_user_rag_service()
+                    result = ingest_document(upload, service, st.session_state.indexed_docs,
+                                             st.session_state.uploaded_hashes)
+                    status.update(label=f"{upload.name} · Ready to chat", state="complete", expanded=False)
+            except Exception as error:
+                st.error(f"Could not prepare {upload.name}: {error}")
+                failed = True
+        if failed:
+            prompt = None
+        if submission.files and not prompt and not failed:
+            st.rerun()
+if prompt:
     if not st.session_state.indexed_docs:
-        st.warning("Upload a document above before asking a question.")
+        st.warning("Attach a document with + before asking a question.")
     else:
         # Check if Ollama was selected but is offline
         is_ollama_mode = (engine_choice == "Ollama Qwen (Local)")
@@ -301,7 +167,7 @@ if prompt := chat_prompt or st.session_state.pop("starter_question", None):
                                     "ai": st.session_state.messages[i+1]["content"]
                                 })
 
-                        doc_ids = list(st.session_state.indexed_docs.keys())
+                        doc_ids = selected_docs or list(st.session_state.indexed_docs.keys())
                         result = service.query(
                             question=prompt,
                             document_ids=doc_ids,
@@ -328,8 +194,8 @@ if prompt := chat_prompt or st.session_state.pop("starter_question", None):
                                     page_badge = f" · Page {src['page']}" if src.get("page") else ""
                                     st.markdown(f"""
                                     <div class="citation-card">
-                                        <span class="citation-badge">Source {i} — {src['filename']}{page_badge}</span>
-                                        <div style="font-size: 0.85rem; color: #475569; line-height: 1.45;">{src['content']}</div>
+                                        <span class="citation-badge">Source {i} — {escape(src['filename'])}{page_badge}</span>
+                                        <div style="font-size: 0.85rem; color: #475569; line-height: 1.45;">{escape(src['content'])}</div>
                                     </div>
                                     """, unsafe_allow_html=True)
 
