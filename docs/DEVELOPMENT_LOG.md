@@ -18,3 +18,4 @@ Before changes, Chrome measured 56 pixels of empty-home overflow at 1366 by 768.
 
 The installed Streamlit version is 1.68.0. Its sidebar and page-configuration APIs do not expose desktop outside-click dismissal. Kept the native sidebar toggle and mobile behavior. No JavaScript or click-blocking overlays were added.
 Verification: all 12 tests passed. Chrome measured zero landing overflow at 1440x900 and 1366x768, a 960px wide-screen composer, and no mobile horizontal overflow at 390x844. A seeded eight-message conversation retained one composer and omitted the landing hero. Existing SDK/Pydantic warnings remain.
+Added the requested Hello there! greeting and a 170px stationary lavender onboarding cloud positioned outside the hero text in spare workspace space. A named container query hides it below 1300px of main-workspace width. Chrome confirmed desktop visibility, no extra scroll height, and mobile hiding. All 12 tests passed.

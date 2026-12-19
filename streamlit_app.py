@@ -86,7 +86,11 @@ if not st.session_state.messages:
 <section class="workspace-welcome">
 <p class="eyebrow">A SPACE TO THINK WITH YOUR DOCUMENTS</p>
 <h1>Your documents.<br><em>A clearer conversation.</em></h1>
-<p class="intro">Ask questions, uncover insights, and trace every answer back to its source.</p>
+<p class="intro hero-greeting">Hello there! नमस्ते!</p>
+<aside class="onboarding-cloud" aria-label="Before you begin">
+<strong>Before you begin</strong>
+<span>Add Gemini &amp; Pinecone keys in the sidebar.</span>
+</aside>
 </section>
 """)
     with st.container(key="question_ideas"):

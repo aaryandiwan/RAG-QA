@@ -1,4 +1,4 @@
-
+﻿
 [data-testid="stApp"],[data-testid="stAppViewContainer"],[data-testid="stMain"],[data-testid="stBottom"] {background:#f8f7f2;}
 .stMainBlockContainer {max-width:960px;padding:3.5rem clamp(1rem,4vw,3rem) 6rem;}
 .workspace-header {text-align:center;padding:.5rem 0 1rem;}
@@ -43,3 +43,22 @@ button:focus-visible {outline:2px solid #80749d;outline-offset:2px;}
   .workspace-welcome .intro {margin:.9rem auto;}
   .st-key-question_ideas {margin:.2rem auto .8rem;}
 }
+
+/* Position onboarding in spare horizontal space without changing the stack. */
+main {container-name:ragworkspace;container-type:inline-size;}
+.workspace-welcome {position:relative;}
+.hero-greeting {white-space:nowrap;}
+.onboarding-cloud {
+ display:none;position:absolute;left:calc(100% + .6rem);top:32%;
+ width:170px;box-sizing:border-box;padding:1rem .9rem .9rem;
+ background:#e9e4f2;color:#4f4664;border-radius:46% 48% 40% 38%;
+ font-size:.75rem;line-height:1.45;isolation:isolate;text-align:center;
+}
+.onboarding-cloud::before,.onboarding-cloud::after {
+ content:"";position:absolute;background:#e9e4f2;border-radius:50%;z-index:-1;
+}
+.onboarding-cloud::before {width:70px;height:60px;left:17px;top:-15px;}
+.onboarding-cloud::after {width:85px;height:66px;right:15px;top:-22px;}
+.onboarding-cloud strong {display:block;font-size:.8rem;margin-bottom:.35rem;}
+.onboarding-cloud span {display:block;}
+@container ragworkspace (min-width:1300px){.onboarding-cloud {display:block;}}
