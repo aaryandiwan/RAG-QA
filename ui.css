@@ -64,3 +64,9 @@ main {container-name:ragworkspace;container-type:inline-size;}
 .onboarding-cloud strong {display:block;font-size:.8rem;margin-bottom:.35rem;}
 .onboarding-cloud span {display:block;}
 @container ragworkspace (min-width:1300px){.onboarding-cloud {display:block;}}
+
+/* Keep the header/sidebar toggle; hide only Streamlit toolbar actions.
+   Community Cloud controls outside the app iframe are host-managed. */
+[data-testid="stToolbarActions"],
+[data-testid="stAppDeployButton"],
+[data-testid="stMainMenu"] {display:none;}
