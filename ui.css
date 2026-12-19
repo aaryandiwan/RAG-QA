@@ -42,3 +42,11 @@ button[kind="primary"] {background:#625d87;border-color:#625d87;}
 [data-testid="stAlert"] {border-radius:12px;}
 [data-testid="stAlert"][data-baseweb="notification"] {background:#eeedf5;}
 [data-testid="stFileUploaderDropzone"] button {border-radius:8px;}
+
+.workspace-header {justify-content:center;flex-direction:column;gap:.35rem;}
+.wordmark {font-size:1.8rem;}
+.st-key-setup_panel {background:#fffef9;border:1px solid #dedfd3;border-radius:16px;padding:.9rem 1.15rem;}
+.st-key-setup_panel h4 {font-size:.98rem;}
+.st-key-setup_panel [data-testid="stRadio"]>div {gap:.6rem;}
+.st-key-setup_panel [data-testid="stRadio"] label {padding:.6rem .8rem;background:#f1f2e9;border:1px solid #d8dcce;border-radius:10px;}
+.st-key-setup_panel [data-testid="stExpander"] {border-radius:10px;}

@@ -57,89 +57,94 @@ if not st.session_state.messages:
 and follow every answer back to its source.</p>
 </section>
 """)
+setup_panel = st.container(key="setup_panel")
 upload_panel = st.container(key="upload_panel")
 
 # ── Sidebar: Configuration ───────────────────────────────────────────
 with st.sidebar:
     selected_ollama_model = "qwen2.5:3b"
 
-    if ollama_online:
-        st.markdown("### Inference Engine")
-        engine_choice = st.radio(
-            "Select Model Provider",
-            options=["Google Gemini (Cloud)", "Ollama Qwen (Local)"],
-            index=0,
-            help="Switch between cloud-based Gemini API or offline local open-source Ollama models.",
-            label_visibility="collapsed"
+    with setup_panel:
+        if ollama_online:
+            st.markdown("#### Choose your assistant")
+            engine_choice = st.radio(
+                "Select Model Provider",
+                options=["Google Gemini (Cloud)", "Ollama Qwen (Local)"],
+                index=0,
+                help="Switch between cloud-based Gemini API or offline local open-source Ollama models.",
+                label_visibility="collapsed"
+            )
+
+            if engine_choice == "Ollama Qwen (Local)":
+                st.success("Connected to local Ollama (localhost:11434)")
+                if installed_ollama_models:
+                    selected_ollama_model = st.selectbox(
+                        "Local Model",
+                        options=installed_ollama_models,
+                        index=0,
+                        help="Detected models currently installed in your local Ollama library."
+                    )
+                st.caption("Answers run on the host machine. Document embeddings still use Gemini and Pinecone.")
+            st.markdown("---")
+        else:
+            # When running on Cloud or without local daemon, cleanly default to Gemini without warnings
+            engine_choice = "Google Gemini (Cloud)"
+            st.markdown("#### Google Gemini")
+            st.caption("Cloud assistant. No local installation needed.")
+    with setup_panel, st.expander("API setup - add your keys here",
+                                      expanded=not bool(st.session_state.get("user_gemini_key") and st.session_state.get("user_pinecone_key"))):
+        st.caption("Add both keys once for this session, then upload your document below.")
+
+        # Default to .env credentials if present
+        default_gemini = st.session_state.get("user_gemini_key", "") or settings.GEMINI_API_KEY
+        default_pinecone = st.session_state.get("user_pinecone_key", "") or settings.PINECONE_API_KEY
+
+        gemini_key = st.text_input(
+            "Google Gemini API Key",
+            value=default_gemini,
+            type="password",
+            placeholder="AIzaSy...",
+            help="Used for high-dimensional embeddings and cloud generation.",
         )
 
-        if engine_choice == "Ollama Qwen (Local)":
-            st.success("Connected to local Ollama (localhost:11434)")
-            if installed_ollama_models:
-                selected_ollama_model = st.selectbox(
-                    "Local Model",
-                    options=installed_ollama_models,
-                    index=0,
-                    help="Detected models currently installed in your local Ollama library."
-                )
-            st.caption("Offline inference active. No API rate limits or usage billing.")
-        st.markdown("---")
-    else:
-        # When running on Cloud or without local daemon, cleanly default to Gemini without warnings
-        engine_choice = "Google Gemini (Cloud)"
-    st.markdown("### Workspace setup")
-    st.caption("Credentials remain private to your session memory and are never persisted to disk.")
-
-    # Default to .env credentials if present
-    default_gemini = st.session_state.get("user_gemini_key", "") or settings.GEMINI_API_KEY
-    default_pinecone = st.session_state.get("user_pinecone_key", "") or settings.PINECONE_API_KEY
-
-    gemini_key = st.text_input(
-        "Google Gemini API Key",
-        value=default_gemini,
-        type="password",
-        placeholder="AIzaSy...",
-        help="Used for high-dimensional embeddings and cloud generation.",
-    )
-    
-    pinecone_key = st.text_input(
-        "Pinecone API Key",
-        value=default_pinecone,
-        type="password",
-        placeholder="pcsk_...",
-        help="Free Serverless vector database key from app.pinecone.io",
-    )
-
-    with st.expander("Advanced Vector Settings"):
-        pinecone_index = st.text_input(
-            "Index Name",
-            value=st.session_state.get("user_pinecone_index", "rag-qa-index"),
-            help="Target Pinecone vector index name"
-        )
-        pinecone_env = st.text_input(
-            "Cloud Region",
-            value=st.session_state.get("user_pinecone_env", "us-east-1"),
-            help="Pinecone Serverless deployment region"
+        pinecone_key = st.text_input(
+            "Pinecone API Key",
+            value=default_pinecone,
+            type="password",
+            placeholder="pcsk_...",
+            help="Free Serverless vector database key from app.pinecone.io",
         )
 
-    # Save credentials to session state
-    st.session_state["user_gemini_key"] = gemini_key.strip()
-    st.session_state["user_pinecone_key"] = pinecone_key.strip()
-    st.session_state["user_pinecone_index"] = pinecone_index.strip()
-    st.session_state["user_pinecone_env"] = pinecone_env.strip()
+        with st.expander("Advanced Vector Settings"):
+            pinecone_index = st.text_input(
+                "Index Name",
+                value=st.session_state.get("user_pinecone_index", "rag-qa-index"),
+                help="Target Pinecone vector index name"
+            )
+            pinecone_env = st.text_input(
+                "Cloud Region",
+                value=st.session_state.get("user_pinecone_env", "us-east-1"),
+                help="Pinecone Serverless deployment region"
+            )
 
-    keys_ready = bool(st.session_state["user_gemini_key"] and st.session_state["user_pinecone_key"])
+        # Save credentials to session state
+        st.session_state["user_gemini_key"] = gemini_key.strip()
+        st.session_state["user_pinecone_key"] = pinecone_key.strip()
+        st.session_state["user_pinecone_index"] = pinecone_index.strip()
+        st.session_state["user_pinecone_env"] = pinecone_env.strip()
 
-    if not keys_ready:
-        st.markdown("""
-        <div style="font-size:0.8rem; color:#64748B; margin-top:8px; line-height:1.5;">
-            Need free API keys?<br/>
-            • <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:#2563EB; text-decoration:none;">Google AI Studio</a><br/>
-            • <a href="https://app.pinecone.io/" target="_blank" style="color:#2563EB; text-decoration:none;">Pinecone Console</a>
-        </div>
-        """, unsafe_allow_html=True)
-    else:
-        st.caption("Active · Session keys configured")
+        keys_ready = bool(st.session_state["user_gemini_key"] and st.session_state["user_pinecone_key"])
+
+        if not keys_ready:
+            st.markdown("""
+            <div style="font-size:0.8rem; color:#64748B; margin-top:8px; line-height:1.5;">
+                Need free API keys?<br/>
+                • <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color:#2563EB; text-decoration:none;">Google AI Studio</a><br/>
+                • <a href="https://app.pinecone.io/" target="_blank" style="color:#2563EB; text-decoration:none;">Pinecone Console</a>
+            </div>
+            """, unsafe_allow_html=True)
+        else:
+            st.caption("Active · Session keys configured")
 
     st.markdown("---")
     with upload_panel:
@@ -188,7 +193,7 @@ with st.sidebar:
 
                             num_chunks = service.index_document(parsed_docs, doc_id, progress_callback=on_progress)
                             prog_bar.empty()
-                            
+
                             st.session_state.indexed_docs[doc_id] = {
                                 "filename": uploaded_file.name,
                                 "chunks": num_chunks,
@@ -228,7 +233,7 @@ with st.sidebar:
 
 # ── Main Workspace ──────────────────────────────────────────────────
 if not keys_ready:
-    st.info("Add your Gemini and Pinecone keys in Workspace setup to upload documents and start a conversation.")
+    st.info("Open API setup above, add both keys, then upload a document to begin.")
 elif not st.session_state.indexed_docs:
     st.caption("PDF, DOCX, TXT, or Markdown. Up to 20 MB per file.")
 elif not st.session_state.messages:
@@ -268,12 +273,12 @@ chat_placeholder = "Ask about your documents..." if keys_ready else "Add your AP
 chat_prompt = st.chat_input(chat_placeholder, disabled=not keys_ready)
 if prompt := chat_prompt or st.session_state.pop("starter_question", None):
     if not st.session_state.indexed_docs:
-        st.warning("Please upload and index at least one document in the sidebar before querying.")
+        st.warning("Upload a document above before asking a question.")
     else:
         # Check if Ollama was selected but is offline
         is_ollama_mode = (engine_choice == "Ollama Qwen (Local)")
         if is_ollama_mode and not ollama_online:
-            st.error("Cannot query via Ollama: Local Ollama server is not running on localhost:11434. Please start Ollama or switch to Google Gemini (Cloud) in the sidebar.")
+            st.error("Cannot query via Ollama: Local Ollama server is not running on localhost:11434. Please start Ollama or switch to Google Gemini (Cloud) in the assistant selector.")
         else:
             # Append User Message
             st.session_state.messages.append({"role": "user", "content": prompt})
@@ -286,7 +291,7 @@ if prompt := chat_prompt or st.session_state.pop("starter_question", None):
                 with st.spinner(spinner_label):
                     try:
                         service = get_user_rag_service()
-                        
+
                         # Convert conversation history
                         history = []
                         for i in range(0, len(st.session_state.messages) - 1, 2):
@@ -295,7 +300,7 @@ if prompt := chat_prompt or st.session_state.pop("starter_question", None):
                                     "human": st.session_state.messages[i]["content"],
                                     "ai": st.session_state.messages[i+1]["content"]
                                 })
-                        
+
                         doc_ids = list(st.session_state.indexed_docs.keys())
                         result = service.query(
                             question=prompt,
@@ -307,7 +312,7 @@ if prompt := chat_prompt or st.session_state.pop("starter_question", None):
                         )
 
                         st.markdown(result.answer)
-                        
+
                         sources_data = [
                             {
                                 "filename": s.filename,
@@ -340,8 +345,8 @@ if prompt := chat_prompt or st.session_state.pop("starter_question", None):
                         if "Connection refused" in clean_error or "11434" in clean_error:
                             clean_error = "Ollama connection lost. Please ensure 'ollama' is running in the background."
                         elif "429" in clean_error:
-                            clean_error = "Gemini rate limit exceeded. Please wait a moment or switch to 'Ollama Qwen (Local)' in the sidebar for unlimited local queries."
-                        
+                            clean_error = "Gemini rate limit exceeded. Please wait a moment or switch to 'Ollama Qwen (Local)' in the assistant selector for local answers."
+
                         st.error(f"Error: {clean_error}")
                         st.session_state.messages.append({
                             "role": "assistant",
